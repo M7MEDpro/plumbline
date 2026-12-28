@@ -73,8 +73,11 @@ export function useActions() {
 
   const pool = { address: POOL, abi: stakingPoolAbi };
   const token = { address: TOKEN, abi: plumTokenAbi };
+  /** Approves first when needed. Returns how to name the step that follows. */
   const withApproval = async (send: Send, amount: bigint, allowance: bigint) => {
-    if (allowance < amount) await send("Approving", { ...token, functionName: "approve", args: [POOL, amount] });
+    if (allowance >= amount) return "";
+    await send("Step 1 of 2, approving", { ...token, functionName: "approve", args: [POOL, amount] });
+    return "Step 2 of 2, ";
   };
 
   return {
@@ -82,8 +85,8 @@ export function useActions() {
     dismiss: () => setNotice(null),
     stake: (amount: bigint, allowance: bigint) =>
       run("stake", async (send) => {
-        await withApproval(send, amount, allowance);
-        await send("Staking", { ...pool, functionName: "stake", args: [amount] });
+        const step = await withApproval(send, amount, allowance);
+        await send(step ? `${step}staking` : "Staking", { ...pool, functionName: "stake", args: [amount] });
         return `Staked ${tokens(amount)} PLUM.`;
       }),
     unstake: (amount: bigint) =>
@@ -98,8 +101,8 @@ export function useActions() {
       }),
     fund: (amount: bigint, days: number, allowance: bigint) =>
       run("fund", async (send) => {
-        if (amount > 0n) await withApproval(send, amount, allowance);
-        await send("Funding", { ...pool, functionName: "fund", args: [amount, BigInt(days) * 86_400n] });
+        const step = await withApproval(send, amount, allowance);
+        await send(step ? `${step}funding` : "Funding", { ...pool, functionName: "fund", args: [amount, BigInt(days) * 86_400n] });
         return `Funded. Rewards now run for ${days} ${days === 1 ? "day" : "days"} from today.`;
       }),
     faucet: () =>

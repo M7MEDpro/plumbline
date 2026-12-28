@@ -62,12 +62,30 @@ await Promise.all([
     check("a week earns 7,000 × 1,000 / 61,150", Math.abs(week - (7000 * 1000) / 61150) < 0.05, String(week));
     check("times move with the clock", (await page.locator(".events li").first().innerText()).includes("7 days ago"));
     await shot(page, "5-week");
+    // Bring each section into view once, so its drawing has played.
+    for (const id of ["outlook", "pool", "promises"]) {
+      await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(700);
+    }
+    const before = await page.locator("#tilt").inputValue();
+    await page.locator("#outlook").scrollIntoViewIfNeeded();
+    const grip = await page.locator(".knob").boundingBox();
+    await page.mouse.move(grip.x + 30, grip.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 30, grip.y - 90, { steps: 6 });
+    await page.mouse.up();
+    const drawn = await page.locator(".plot svg").evaluate((svg) => getComputedStyle(svg).clipPath);
+    check("the line is drawn", !drawn.includes("100%"), drawn);
+    check("dragging the line changes the amount", Number(await page.locator("#tilt").inputValue()) > Number(before), before);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(800);
     await shot(page, "6-full", true);
     await page.reload();
     await page.locator(".live").waitFor();
     check("still there after a reload", (await live(page)) >= week);
     await page.locator(".amber").click();
     await toast(page, "Claimed.");
+    await page.waitForTimeout(1500);
     check("rewards start again from zero", (await live(page)) < 0.01, String(await live(page)));
     await page.getByRole("tab", { name: "Unstake" }).click();
     await page.locator("#amount").fill("1000.01");
@@ -126,7 +144,13 @@ await Promise.all([
     await page.locator(".plum").click();
     await toast(page, "Staked");
     await page.getByRole("button", { name: "Skip a day" }).click();
-    await page.waitForTimeout(1500);
+    for (const id of ["outlook", "pool", "promises"]) {
+      await page.locator(`#${id} h2`).first().scrollIntoViewIfNeeded();
+      await page.mouse.wheel(0, 500);
+      await page.waitForTimeout(700);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(600);
     await shot(page, "10-phone-staked", true);
   }),
   visit("small phone", { viewport: { width: 320, height: 640 }, reducedMotion: "reduce" }, async (page) => {

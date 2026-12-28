@@ -4,7 +4,7 @@ import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { motion } from "motion/react";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatUnits } from "viem";
-import { clock, day, readAmount, shortTokens, tokens } from "@/lib/format";
+import { clock, day, percent, readAmount, shortTokens } from "@/lib/format";
 import { perDay, PRECISION, rewardsOver } from "@/lib/rewards";
 import type { Actions } from "@/lib/useActions";
 import { chainMs, type Pool } from "@/lib/usePool";
@@ -71,6 +71,8 @@ export function StakeForm({ pool, actions }: { pool: Pool; actions: Actions }) {
     : text === "" ? { stake: "Stake PLUM", unstake: "Unstake PLUM", fund: "Fund the pool" }[tab]
     : { stake: "Stake", unstake: "Unstake", fund: "Fund" }[tab] + (amount ? ` ${shortTokens(amount)} PLUM` : "");
   const showProblem = problem && (touched || text !== "");
+  const after = preview(pool, tab, nothing || problem ? null : amount, days);
+  const portion = (part: bigint) => setText(formatUnits((available * part) / 100n, 18));
 
   return (
     <form className="form" onSubmit={submit} noValidate>
@@ -92,8 +94,14 @@ export function StakeForm({ pool, actions }: { pool: Pool; actions: Actions }) {
         <div className={`field${showProblem ? " wrong" : ""}`}>
           <input id="amount" inputMode="decimal" autoComplete="off" placeholder="0" value={text} disabled={busy}
             onChange={(event) => setText(event.target.value)} aria-invalid={Boolean(showProblem)} aria-describedby="hint" />
-          <span>PLUM</span>
-          <button type="button" onClick={() => setText(formatUnits(available, 18))} disabled={busy || available === 0n}>Max</button>
+          <span className="coin"><Plum /> PLUM</span>
+        </div>
+        <div className="parts" role="group" aria-label="Fill in part of what you have">
+          {[25n, 50n, 75n, 100n].map((part) => (
+            <button key={String(part)} type="button" onClick={() => portion(part)} disabled={busy || available === 0n}>
+              {part === 100n ? "Max" : `${part}%`}
+            </button>
+          ))}
         </div>
 
         {tab === "fund" && (
@@ -107,9 +115,12 @@ export function StakeForm({ pool, actions }: { pool: Pool; actions: Actions }) {
           </>
         )}
 
-        <p id="hint" className={`hint${showProblem ? " bad" : ""}`} aria-live="polite">
-          {showProblem ? problem : <Hint pool={pool} tab={tab} amount={nothing ? null : amount} days={days} />}
-        </p>
+        <dl className="after">
+          {after.rows.map(([name, value]) => (
+            <div key={name}><dt>{name}</dt><dd className={value ? "" : "none"}>{value || "None yet"}</dd></div>
+          ))}
+        </dl>
+        <p id="hint" className={`hint${showProblem || after.slow ? " bad" : ""}`} aria-live="polite">{showProblem ? problem : after.note}</p>
 
         <button className="plum" type="submit" disabled={busy || (!pool.address && !openConnectModal)} aria-busy={mine}>
           {mine ? <><Spinner /> {actions.busy!.step}</> : label}
@@ -128,26 +139,54 @@ export function StakeForm({ pool, actions }: { pool: Pool; actions: Actions }) {
   );
 }
 
-/** One line on what the button will do, with the numbers for what was typed. */
-function Hint({ pool, tab, amount, days }: { pool: Pool; tab: Tab; amount: bigint | null; days: number }) {
+type Row = [string, string];
+
+/** What will be true once the button is pressed, updated while typing. */
+function preview(pool: Pool, tab: Tab, amount: bigint | null, days: number): { rows: Row[]; note: string; slow: boolean } {
   const state = pool.pool;
-  if (!state) return <>Loading the pool.</>;
+  if (!state) return { rows: [], note: "Loading the pool.", slow: false };
   const now = BigInt(Math.floor(chainMs() / 1000));
-  const running = now < state.periodFinish;
+  const left = state.periodFinish > now ? state.periodFinish - now : 0n;
+  const end = day(Number(state.periodFinish));
 
   if (tab === "fund") {
-    const left = running ? (state.periodFinish - now) * state.rewardRate : 0n;
-    const rate = days > 0 ? ((amount ?? 0n) * PRECISION + pool.idleRewards + left) / (BigInt(days) * 86_400n) : 0n;
-    const daily = (value: bigint) => shortTokens(perDay(value));
-    if (amount === null) return <>Now releasing {running ? daily(state.rewardRate) : "0"} PLUM a day. What&rsquo;s left is added to the new period.</>;
-    if (running && rate < state.rewardRate) {
-      return <>This would release {daily(rate)} a day, less than the {daily(state.rewardRate)} stakers get now. Add more or use fewer days.</>;
-    }
-    return <>Releases {daily(rate)} PLUM a day for {days} {days === 1 ? "day" : "days"}.</>;
+    const seconds = BigInt(days) * 86_400n;
+    const rate = days > 0 ? ((amount ?? 0n) * PRECISION + pool.idleRewards + left * state.rewardRate) / seconds : 0n;
+    const current = left > 0n ? state.rewardRate : 0n;
+    const slow = amount !== null && rate < current;
+    return {
+      rows: [
+        ["Released a day now", shortTokens(perDay(current))],
+        ["Released a day after", amount === null ? "" : shortTokens(perDay(rate))],
+        ["Runs until", amount === null || days < 1 ? "" : day(Number(now + seconds))],
+      ],
+      note: slow ? "That's less than the stakers get now, so the contract will refuse it. Add more or use fewer days." : "What's left of this period is added to the new one.",
+      slow,
+    };
   }
-  if (!running) return tab === "stake" ? <>The reward period is over, so new stakes don&rsquo;t earn until the pool is funded again.</> : <>Your stake goes back to your wallet. Rewards stay ready to claim.</>;
-  if (tab === "unstake") return <>No waiting time and no fee. Rewards you&rsquo;ve earned stay ready to claim.</>;
-  if (amount === null) return <>No lock and no fee. The first time, your wallet asks twice: once to approve, once to stake.</>;
-  const daily = rewardsOver(state.rewardRate, pool.staker.staked + amount, state.totalStaked + amount, 86_400n);
-  return <>You&rsquo;d earn about {tokens(daily)} PLUM a day until {day(Number(state.periodFinish))}, less if others join.</>;
+
+  const change = amount ?? 0n;
+  const unstaking = tab === "unstake";
+  const mine = unstaking ? pool.staker.staked - (change > pool.staker.staked ? pool.staker.staked : change) : pool.staker.staked + change;
+  const all = state.totalStaked - pool.staker.staked + mine;
+  const show = amount !== null || pool.staker.staked > 0n;
+  return {
+    rows: [
+      ["Earning a day", show ? shortTokens(rewardsOver(state.rewardRate, mine, all, left > 0n ? 86_400n : 0n)) : ""],
+      [`Earned by ${end}`, show ? shortTokens(rewardsOver(state.rewardRate, mine, all, left)) : ""],
+      ["Share of the pool", show ? percent(mine, all) : ""],
+    ],
+    note: left === 0n && !unstaking ? "The reward period is over. New stakes earn once the pool is funded again."
+      : unstaking ? "No waiting time and no fee. Rewards you've earned stay ready to claim."
+      : "No lock and no fee. Figures change as others join or leave.",
+    slow: false,
+  };
 }
+
+const Plum = () => (
+  <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden>
+    <circle cx="14" cy="15.5" r="12" fill="#6f2a50" />
+    <path d="M14 3.5c-5 6-5 17 0 24-7-1-12-5.5-12-12s5-12 12-12z" fill="#4a1534" />
+    <path d="M14 5c0-3 2.5-5 7-5 0 4-3 6-7 5z" fill="#5d7f35" />
+  </svg>
+);

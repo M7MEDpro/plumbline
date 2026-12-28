@@ -3,7 +3,7 @@
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { isPreview } from "@/chain/config";
 import { percent, shortTokens } from "@/lib/format";
-import { earnedAt, rewardsOver } from "@/lib/rewards";
+import { earnedAt, perDay, PRECISION, rewardsOver } from "@/lib/rewards";
 import type { Actions } from "@/lib/useActions";
 import { chainMs, type Pool } from "@/lib/usePool";
 import { LiveAmount } from "./LiveAmount";
@@ -12,11 +12,19 @@ import { StakeForm } from "./StakeForm";
 import { WalletButton } from "./WalletButton";
 
 export function Hero({ pool, actions }: { pool: Pool; actions: Actions }) {
+  const state = pool.pool;
+  const left = state ? Math.max(0, Number(state.periodFinish) - chainMs() / 1000) : 0;
   return (
     <div className="hero">
+      {/* The curve of a plum and its crease, in the skin's own tones. */}
+      <svg className="fruit" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden>
+        <circle cx="1010" cy="700" r="820" fill="#54193c" />
+        <circle cx="1180" cy="780" r="640" fill="#5f2045" />
+        <path d="M770 0C560 250 590 610 860 900H810C520 620 500 250 720 0z" fill="#3b1029" />
+      </svg>
       <header className="top">
         <a className="logo" href="#main">
-          <svg viewBox="0 0 20 30" width="16" height="24" aria-hidden><path d="M10 0v8" stroke="currentColor" strokeWidth="2" /><path d="M3.500 8h13l1 7L10 29 2.500 15z" fill="currentColor" /></svg>
+          <svg viewBox="0 0 20 30" width="18" height="27" aria-hidden><path d="M10 0v8" stroke="currentColor" strokeWidth="2" /><path d="M3.5 8h13l1 7L10 29 2.5 15z" fill="currentColor" /></svg>
           Plumbline
         </a>
         <nav aria-label="Sections">
@@ -26,15 +34,20 @@ export function Hero({ pool, actions }: { pool: Pool; actions: Actions }) {
         </nav>
         <WalletButton />
       </header>
-      <section className="skin" id="main" aria-labelledby="position">
-        <div className="position">
+      <div className="stage" id="main">
+        <section className="position" aria-labelledby="position">
           <Position pool={pool} actions={actions} />
-        </div>
+        </section>
         <PlumbLine period={pool.history?.period ?? null} beats={actions.beats} />
-      </section>
-      <section className="desk" aria-label="Stake and unstake">
-        <StakeForm pool={pool} actions={actions} />
-      </section>
+        <section className="card" aria-label="Stake and unstake">
+          <StakeForm pool={pool} actions={actions} />
+        </section>
+      </div>
+      <dl className="numbers">
+        <div><dt>Staked by everyone</dt><dd>{state ? shortTokens(state.totalStaked, 0) : "\u2007"} <small>PLUM</small></dd></div>
+        <div><dt>Released a day</dt><dd>{state ? shortTokens(left > 0 ? perDay(state.rewardRate) : 0n) : "\u2007"} <small>PLUM</small></dd></div>
+        <div><dt>Still to release</dt><dd>{state ? shortTokens((state.rewardRate * BigInt(Math.floor(left))) / PRECISION, 0) : "\u2007"} <small>PLUM</small></dd></div>
+      </dl>
     </div>
   );
 }
