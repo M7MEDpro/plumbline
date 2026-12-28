@@ -4,7 +4,11 @@ A complete staking app: a Solidity contract, its tests, and a site to use it. St
 
 **This is a demo.** PLUM is a test token with no value, the pool and its stakers are invented, and the contract has not been audited. Don't use it with real money.
 
-![Plumbline](media/pool.png)
+[![Plumbline in motion](media/preview.webp)](media/plumbline-promo.mp4)
+
+The picture moves. Click it for the whole film, with sound.
+
+![Plumbline](media/cover.png)
 
 ## Try it without a wallet
 
@@ -60,3 +64,7 @@ npx hardhat ignition deploy ignition/modules/Plumbline.ts --network localhost
 Copy `web/.env.example` to `web/.env.local`, fill in the two addresses it prints, and build the site. For Sepolia, store the three values with `npx hardhat keystore set` (`SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, `ETHERSCAN_API_KEY`), then deploy with `--network sepolia --verify`.
 
 After changing a contract, run `npm run build` in `contracts/` to copy the new version into the site.
+
+## The film
+
+`web/scripts/film.mjs` films the built site one frame at a time, on a clock that only moves when it is told to. It needs Chrome, ffmpeg and `node scripts/serve.mjs 4180` running.
