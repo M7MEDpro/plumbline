@@ -184,6 +184,8 @@ await Promise.all([
     await page.keyboard.press("Enter");
     await toast(page, "Staked 50.00 PLUM.");
     check("staking works from the keyboard", true);
+    await page.waitForTimeout(6000);
+    check("the message leaves by itself", (await page.locator(".toast").count()) === 0);
   }),
   visit("storage blocked", {
     before: (page) => page.addInitScript(() => Object.defineProperty(window, "localStorage", { configurable: true, get() { throw new DOMException("blocked", "SecurityError"); } })),

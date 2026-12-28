@@ -11,3 +11,4 @@ next-env.d.ts
 shots/
 out-node/
 contracts/ignition/deployments/chain-31337/
+footage/

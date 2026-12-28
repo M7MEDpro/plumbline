@@ -40,6 +40,8 @@ export function useActions() {
   const [notice, setNotice] = useState<Notice | null>(null);
   /** Goes up after each success. The plumb line swings on it. */
   const [beats, setBeats] = useState(0);
+  // Stays the same between renders: the page renders every second, and a new one would restart the toast's timer.
+  const dismiss = useCallback(() => setNotice(null), []);
 
   const run = useCallback(
     async (task: Task, steps: (send: (step: string, call: Call) => Promise<void>) => Promise<string>) => {
@@ -81,8 +83,7 @@ export function useActions() {
   };
 
   return {
-    busy, notice, beats,
-    dismiss: () => setNotice(null),
+    busy, notice, beats, dismiss,
     stake: (amount: bigint, allowance: bigint) =>
       run("stake", async (send) => {
         const step = await withApproval(send, amount, allowance);
