@@ -12,6 +12,8 @@ The picture moves. Click it for the whole film, with sound.
 
 ## Try it without a wallet
 
+**[Open the preview](https://m7medpro.github.io/plumbline/)**, or run it yourself:
+
 ```
 cd web
 npm install
