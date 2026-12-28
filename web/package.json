@@ -7,7 +7,8 @@
     "dev": "next dev",
     "build": "next build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "@ethereumjs/block": "^10.2.0",
@@ -16,6 +17,8 @@
     "@ethereumjs/tx": "^10.2.0",
     "@ethereumjs/util": "^10.2.0",
     "@ethereumjs/vm": "^10.2.0",
+    "@fontsource-variable/red-hat-display": "^6.0.0",
+    "@fontsource-variable/red-hat-text": "^6.0.0",
     "@rainbow-me/rainbowkit": "^2.2.11",
     "@tanstack/react-query": "^5.109.0",
     "motion": "^15.0.3",
